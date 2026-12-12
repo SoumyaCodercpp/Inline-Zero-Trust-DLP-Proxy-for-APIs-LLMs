@@ -1,0 +1,17 @@
+# ninja log v7
+113	1146	8181059523651865	CMakeFiles/dlp_tests.dir/tests/test_dlp_scanner.cpp.obj	12cab5d0df5dd3a
+68	1436	8181059523197055	CMakeFiles/dlp_core.dir/src/dlp_scanner.cpp.obj	c03a9fa5324b9416
+3749	4116	8181059560009225	libdlp_core.a	202a59fa28770ad3
+4131	4795	8181059563831786	dlp_tests.exe	892ed3a044942be4
+23	503	8181170676999461	build.ninja	44281c4d7071c528
+23	503	8181170676909521	C:/Users/HP/.gemini/antigravity/scratch/zerotrust-dlp-proxy/build/cmake_install.cmake	44281c4d7071c528
+101	2834	8181059523532279	CMakeFiles/dlp_proxy.dir/src/main.cpp.obj	172b8ebb4c8a6f3e
+80	3748	8181059523327081	CMakeFiles/dlp_core.dir/src/http_proxy.cpp.obj	2238e756e5bf8591
+4116	4814	8181059563684093	dlp_proxy.exe	74563b8254f6768c
+91	1280	8181059523437275	CMakeFiles/dlp_core.dir/src/policy_engine.cpp.obj	62f3d3ac6de0d5fa
+54	1462	8181059523066845	CMakeFiles/dlp_core.dir/src/audit_logger.cpp.obj	58fcc37ae947a14
+111	1753	8181170856958788	CMakeFiles/dlp_core.dir/src/dlp_scanner.cpp.obj	c03a9fa5324b9416
+122	3373	8181170857068780	CMakeFiles/dlp_core.dir/src/http_proxy.cpp.obj	2238e756e5bf8591
+3374	3812	8181170889588897	libdlp_core.a	202a59fa28770ad3
+3827	4522	8181170894122425	dlp_tests.exe	892ed3a044942be4
+3812	4537	8181170893972428	dlp_proxy.exe	74563b8254f6768c
