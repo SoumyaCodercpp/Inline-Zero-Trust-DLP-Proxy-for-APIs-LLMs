@@ -50,6 +50,25 @@ int main(int argc, char* argv[]) {
         } else if (flag == "--threads") {
             config.worker_threads = static_cast<size_t>(stoul(val));
             ++i;
+        } else if (flag == "--max-queue") {
+            config.max_queue_size = static_cast<size_t>(stoul(val));
+            ++i;
+        } else if (flag == "--client-timeout-ms") {
+            uint32_t ms = static_cast<uint32_t>(stoul(val));
+            config.client_recv_timeout_ms = ms;
+            config.client_send_timeout_ms = ms;
+            ++i;
+        } else if (flag == "--upstream-timeout-ms") {
+            uint32_t ms = static_cast<uint32_t>(stoul(val));
+            config.upstream_connect_timeout_ms = ms;
+            config.upstream_io_timeout_ms = ms;
+            ++i;
+        } else if (flag == "--max-header-bytes") {
+            config.max_header_bytes = static_cast<size_t>(stoull(val));
+            ++i;
+        } else if (flag == "--max-body-bytes") {
+            config.max_body_bytes = static_cast<size_t>(stoull(val));
+            ++i;
         } else if (flag == "--log") {
             config.audit_log_path = val;
             ++i;

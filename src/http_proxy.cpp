@@ -45,9 +45,11 @@ string to_lower_ascii(string_view s) {
 }
 
 struct ParsedHeaders {
-    string method = "UNKNOWN";
-    string path = "/";
+    string method;
+    string path;
     size_t content_length = 0;
+    bool valid_request_line = false;
+    bool valid_content_length = true;
     string authorization;
     string api_token;
 };
@@ -66,11 +68,12 @@ ParsedHeaders parse_headers(string_view headers) {
         if (first_line) {
             first_line = false;
             size_t sp1 = line.find(' ');
-            if (sp1 != string_view::npos) {
+            if (sp1 != string_view::npos && sp1 > 0) {
                 parsed.method = string(line.substr(0, sp1));
                 size_t sp2 = line.find(' ', sp1 + 1);
-                if (sp2 != string_view::npos) {
+                if (sp2 != string_view::npos && sp2 > sp1 + 1) {
                     parsed.path = string(line.substr(sp1 + 1, sp2 - sp1 - 1));
+                    parsed.valid_request_line = true;
                 }
             }
         } else {
@@ -85,10 +88,22 @@ ParsedHeaders parse_headers(string_view headers) {
                     val = "";
                 }
                 if (key == "content-length") {
-                    try {
-                        parsed.content_length = static_cast<size_t>(stoull(string(val)));
-                    } catch (...) {
-                        parsed.content_length = 0;
+                    if (val.empty()) {
+                        parsed.valid_content_length = false;
+                    } else {
+                        for (char c : val) {
+                            if (!isdigit(static_cast<unsigned char>(c))) {
+                                parsed.valid_content_length = false;
+                                break;
+                            }
+                        }
+                    }
+                    if (parsed.valid_content_length) {
+                        try {
+                            parsed.content_length = static_cast<size_t>(stoull(string(val)));
+                        } catch (...) {
+                            parsed.valid_content_length = false;
+                        }
                     }
                 } else if (key == "authorization") {
                     parsed.authorization = string(val);
@@ -114,7 +129,15 @@ bool send_all(SOCKET sock, string_view data) {
     return true;
 }
 
-bool recv_http_request(SOCKET sock, string& out_headers, ParsedHeaders& out_meta, string& out_body) {
+enum class RecvStatus {
+    Ok,
+    Malformed,
+    PayloadTooLarge,
+    Timeout
+};
+
+RecvStatus recv_http_request(SOCKET sock, size_t max_header_bytes, size_t max_body_bytes,
+                           string& out_headers, ParsedHeaders& out_meta, string& out_body) {
     string buffer;
     buffer.reserve(4096);
     char chunk[4096];
@@ -122,24 +145,42 @@ bool recv_http_request(SOCKET sock, string& out_headers, ParsedHeaders& out_meta
     size_t header_end = string::npos;
     while (header_end == string::npos) {
         int n = recv(sock, chunk, sizeof(chunk), 0);
-        if (n <= 0) {
-            return false;
+        if (n < 0) {
+            return (WSAGetLastError() == WSAETIMEDOUT) ? RecvStatus::Timeout : RecvStatus::Malformed;
+        }
+        if (n == 0) {
+            return RecvStatus::Malformed;
         }
         buffer.append(chunk, static_cast<size_t>(n));
         header_end = buffer.find("\r\n\r\n");
-        if (buffer.size() > 64 * 1024 && header_end == string::npos) {
-            return false;
+        if (header_end != string::npos) {
+            if (header_end > max_header_bytes) {
+                return RecvStatus::PayloadTooLarge;
+            }
+            break;
+        }
+        if (buffer.size() > max_header_bytes) {
+            return RecvStatus::PayloadTooLarge;
         }
     }
 
     out_headers = buffer.substr(0, header_end);
     out_meta = parse_headers(out_headers);
-    const size_t body_start = header_end + 4;
+    if (!out_meta.valid_request_line || !out_meta.valid_content_length) {
+        return RecvStatus::Malformed;
+    }
+    if (out_meta.content_length > max_body_bytes) {
+        return RecvStatus::PayloadTooLarge;
+    }
 
+    const size_t body_start = header_end + 4;
     while (buffer.size() - body_start < out_meta.content_length) {
         int n = recv(sock, chunk, sizeof(chunk), 0);
-        if (n <= 0) {
-            break;
+        if (n < 0) {
+            return (WSAGetLastError() == WSAETIMEDOUT) ? RecvStatus::Timeout : RecvStatus::Malformed;
+        }
+        if (n == 0) {
+            return RecvStatus::Malformed;
         }
         buffer.append(chunk, static_cast<size_t>(n));
     }
@@ -148,7 +189,7 @@ bool recv_http_request(SOCKET sock, string& out_headers, ParsedHeaders& out_meta
         const size_t avail = min(out_meta.content_length, buffer.size() - body_start);
         out_body = buffer.substr(body_start, avail);
     }
-    return true;
+    return RecvStatus::Ok;
 }
 
 string rebuild_http_request(string_view raw_headers, string_view body, string_view dlp_action,
@@ -295,14 +336,29 @@ void HttpProxy::handle_client(SOCKET raw_client) {
     const auto req_start = chrono::steady_clock::now();
     SocketGuard client(raw_client);
 
-    DWORD timeout_ms = 5000;
+    DWORD recv_timeout_ms = static_cast<DWORD>(config_.client_recv_timeout_ms);
+    DWORD send_timeout_ms = static_cast<DWORD>(config_.client_send_timeout_ms);
     setsockopt(client.get(), SOL_SOCKET, SO_RCVTIMEO,
-               reinterpret_cast<const char*>(&timeout_ms), sizeof(timeout_ms));
+               reinterpret_cast<const char*>(&recv_timeout_ms), sizeof(recv_timeout_ms));
+    setsockopt(client.get(), SOL_SOCKET, SO_SNDTIMEO,
+               reinterpret_cast<const char*>(&send_timeout_ms), sizeof(send_timeout_ms));
 
     string headers;
     ParsedHeaders meta;
     string body;
-    if (!recv_http_request(client.get(), headers, meta, body)) {
+    const RecvStatus recv_status = recv_http_request(
+        client.get(), config_.max_header_bytes, config_.max_body_bytes, headers, meta, body);
+    if (recv_status == RecvStatus::PayloadTooLarge) {
+        const string resp = make_json_response(413, "Payload Too Large", R"({"error":"payload_too_large"})");
+        send_all(client.get(), resp);
+        return;
+    }
+    if (recv_status == RecvStatus::Timeout) {
+        const string resp = make_json_response(400, "Bad Request", R"({"error":"request_timeout"})");
+        send_all(client.get(), resp);
+        return;
+    }
+    if (recv_status != RecvStatus::Ok) {
         const string resp = make_json_response(400, "Bad Request", R"({"error":"malformed_http_request"})");
         send_all(client.get(), resp);
         return;
@@ -364,10 +420,6 @@ bool HttpProxy::forward_to_upstream(const string& raw_request, string& out_respo
         return false;
     }
 
-    DWORD timeout_ms = 5000;
-    setsockopt(upstream.get(), SOL_SOCKET, SO_RCVTIMEO,
-               reinterpret_cast<const char*>(&timeout_ms), sizeof(timeout_ms));
-
     sockaddr_in addr{};
     addr.sin_family = AF_INET;
     addr.sin_port = htons(config_.upstream_port);
@@ -375,9 +427,46 @@ bool HttpProxy::forward_to_upstream(const string& raw_request, string& out_respo
         return false;
     }
 
-    if (connect(upstream.get(), reinterpret_cast<sockaddr*>(&addr), sizeof(addr)) == SOCKET_ERROR) {
+    // Non-blocking connect with select() timeout, then restore blocking mode for SO_RCVTIMEO/SO_SNDTIMEO.
+    u_long non_blocking = 1;
+    if (ioctlsocket(upstream.get(), FIONBIO, &non_blocking) != 0) {
         return false;
     }
+
+    int conn_rc = connect(upstream.get(), reinterpret_cast<sockaddr*>(&addr), sizeof(addr));
+    if (conn_rc == SOCKET_ERROR) {
+        if (WSAGetLastError() != WSAEWOULDBLOCK) {
+            return false;
+        }
+        fd_set write_fds;
+        FD_ZERO(&write_fds);
+        FD_SET(upstream.get(), &write_fds);
+        timeval tv{};
+        tv.tv_sec = static_cast<long>(config_.upstream_connect_timeout_ms / 1000);
+        tv.tv_usec = static_cast<long>((config_.upstream_connect_timeout_ms % 1000) * 1000);
+        int sel = select(0, nullptr, &write_fds, nullptr, &tv);
+        if (sel <= 0) {
+            return false;
+        }
+        int so_err = 0;
+        int so_len = sizeof(so_err);
+        if (getsockopt(upstream.get(), SOL_SOCKET, SO_ERROR,
+                       reinterpret_cast<char*>(&so_err), &so_len) != 0 ||
+            so_err != 0) {
+            return false;
+        }
+    }
+
+    u_long blocking = 0;
+    if (ioctlsocket(upstream.get(), FIONBIO, &blocking) != 0) {
+        return false;
+    }
+
+    DWORD io_timeout_ms = static_cast<DWORD>(config_.upstream_io_timeout_ms);
+    setsockopt(upstream.get(), SOL_SOCKET, SO_RCVTIMEO,
+               reinterpret_cast<const char*>(&io_timeout_ms), sizeof(io_timeout_ms));
+    setsockopt(upstream.get(), SOL_SOCKET, SO_SNDTIMEO,
+               reinterpret_cast<const char*>(&io_timeout_ms), sizeof(io_timeout_ms));
 
     if (!send_all(upstream.get(), raw_request)) {
         return false;

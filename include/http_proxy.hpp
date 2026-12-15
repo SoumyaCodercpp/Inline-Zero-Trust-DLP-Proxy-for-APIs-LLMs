@@ -19,6 +19,12 @@ struct ProxyConfig {
     uint16_t upstream_port = 9000;
     size_t worker_threads = 4;
     size_t max_queue_size = 1024;
+    uint32_t client_recv_timeout_ms = 5000;
+    uint32_t client_send_timeout_ms = 5000;
+    uint32_t upstream_connect_timeout_ms = 3000;
+    uint32_t upstream_io_timeout_ms = 5000;
+    size_t max_header_bytes = 16 * 1024;
+    size_t max_body_bytes = 1024 * 1024;
     bool require_auth = true;
     string audit_log_path = "audit.jsonl";
     ScannerConfig scanner_config{};
