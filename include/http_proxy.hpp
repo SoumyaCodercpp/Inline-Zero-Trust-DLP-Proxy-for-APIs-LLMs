@@ -18,6 +18,7 @@ struct ProxyConfig {
     string upstream_host = "127.0.0.1";
     uint16_t upstream_port = 9000;
     size_t worker_threads = 4;
+    size_t max_queue_size = 1024;
     bool require_auth = true;
     string audit_log_path = "audit.jsonl";
     ScannerConfig scanner_config{};

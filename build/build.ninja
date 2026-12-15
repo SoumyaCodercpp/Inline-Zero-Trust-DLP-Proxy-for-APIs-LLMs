@@ -170,6 +170,43 @@ build dlp_tests.exe: CXX_EXECUTABLE_LINKER__dlp_tests_ CMakeFiles/dlp_tests.dir/
   TARGET_PDB = dlp_tests.exe.dbg
   TARGET_SUPPORT_DIR = CMakeFiles\dlp_tests.dir
 
+# =============================================================================
+# Object build statements for EXECUTABLE target thread_pool_tests
+
+
+#############################################
+# Order-only phony target for thread_pool_tests
+
+build cmake_object_order_depends_target_thread_pool_tests: phony || cmake_object_order_depends_target_dlp_core
+
+build CMakeFiles/thread_pool_tests.dir/tests/test_thread_pool.cpp.obj: CXX_COMPILER__thread_pool_tests_unscanned_ C$:/Users/HP/.gemini/antigravity/scratch/zerotrust-dlp-proxy/tests/test_thread_pool.cpp || cmake_object_order_depends_target_thread_pool_tests
+  DEFINES = -DNOMINMAX -DWIN32_LEAN_AND_MEAN
+  DEP_FILE = CMakeFiles\thread_pool_tests.dir\tests\test_thread_pool.cpp.obj.d
+  FLAGS = -std=c++17
+  INCLUDES = -IC:/Users/HP/.gemini/antigravity/scratch/zerotrust-dlp-proxy/include
+  OBJECT_DIR = CMakeFiles\thread_pool_tests.dir
+  OBJECT_FILE_DIR = CMakeFiles\thread_pool_tests.dir\tests
+  TARGET_SUPPORT_DIR = CMakeFiles\thread_pool_tests.dir
+
+
+# =============================================================================
+# Link build statements for EXECUTABLE target thread_pool_tests
+
+
+#############################################
+# Link the executable thread_pool_tests.exe
+
+build thread_pool_tests.exe: CXX_EXECUTABLE_LINKER__thread_pool_tests_ CMakeFiles/thread_pool_tests.dir/tests/test_thread_pool.cpp.obj | libdlp_core.a || libdlp_core.a
+  LINK_FLAGS = -static
+  LINK_LIBRARIES = libdlp_core.a  -lws2_32  -lkernel32 -luser32 -lgdi32 -lwinspool -lshell32 -lole32 -loleaut32 -luuid -lcomdlg32 -ladvapi32
+  OBJECT_DIR = CMakeFiles\thread_pool_tests.dir
+  POST_BUILD = cd .
+  PRE_LINK = cd .
+  TARGET_FILE = thread_pool_tests.exe
+  TARGET_IMPLIB = libthread_pool_tests.dll.a
+  TARGET_PDB = thread_pool_tests.exe.dbg
+  TARGET_SUPPORT_DIR = CMakeFiles\thread_pool_tests.dir
+
 
 #############################################
 # Utility command for edit_cache
@@ -202,6 +239,8 @@ build dlp_proxy: phony dlp_proxy.exe
 
 build dlp_tests: phony dlp_tests.exe
 
+build thread_pool_tests: phony thread_pool_tests.exe
+
 # =============================================================================
 # Folder targets.
 
@@ -210,7 +249,7 @@ build dlp_tests: phony dlp_tests.exe
 #############################################
 # Folder: C:/Users/HP/.gemini/antigravity/scratch/zerotrust-dlp-proxy/build
 
-build all: phony libdlp_core.a dlp_proxy.exe dlp_tests.exe
+build all: phony libdlp_core.a dlp_proxy.exe dlp_tests.exe thread_pool_tests.exe
 
 # =============================================================================
 # Built-in targets

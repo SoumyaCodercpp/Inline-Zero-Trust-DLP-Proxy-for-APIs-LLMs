@@ -15,7 +15,10 @@ namespace dlp {
 
 class ThreadPool {
 public:
-    explicit ThreadPool(size_t num_threads) {
+    static constexpr size_t kDefaultMaxQueueSize = 1024;
+
+    explicit ThreadPool(size_t num_threads, size_t max_queue_size = kDefaultMaxQueueSize)
+        : max_queue_size_(max_queue_size == 0 ? 1 : max_queue_size) {
         if (num_threads == 0) {
             num_threads = 1;
         }
@@ -26,8 +29,30 @@ public:
     }
 
     ~ThreadPool() {
+        shutdown();
+    }
+
+    ThreadPool(const ThreadPool&) = delete;
+    ThreadPool& operator=(const ThreadPool&) = delete;
+
+    bool submit(function<void()> task) {
         {
             lock_guard<mutex> lock(mutex_);
+            if (stop_ || tasks_.size() >= max_queue_size_) {
+                return false;
+            }
+            tasks_.push(move(task));
+        }
+        cv_.notify_one();
+        return true;
+    }
+
+    void shutdown() {
+        {
+            lock_guard<mutex> lock(mutex_);
+            if (stop_) {
+                return;
+            }
             stop_ = true;
         }
         cv_.notify_all();
@@ -38,19 +63,7 @@ public:
         }
     }
 
-    ThreadPool(const ThreadPool&) = delete;
-    ThreadPool& operator=(const ThreadPool&) = delete;
-
-    void enqueue(function<void()> task) {
-        {
-            lock_guard<mutex> lock(mutex_);
-            if (stop_) {
-                return;
-            }
-            tasks_.push(move(task));
-        }
-        cv_.notify_one();
-    }
+    size_t max_queue_size() const { return max_queue_size_; }
 
 private:
     void worker_loop() {
@@ -69,6 +82,7 @@ private:
         }
     }
 
+    size_t max_queue_size_;
     vector<thread> workers_;
     queue<function<void()>> tasks_;
     mutex mutex_;

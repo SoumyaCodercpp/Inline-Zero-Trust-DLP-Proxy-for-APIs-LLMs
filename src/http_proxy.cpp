@@ -254,12 +254,13 @@ bool HttpProxy::run() {
         return false;
     }
 
-    ThreadPool pool(config_.worker_threads);
+    ThreadPool pool(config_.worker_threads, config_.max_queue_size);
     running_.store(true);
 
     cout << "[proxy] Listening on 127.0.0.1:" << config_.listen_port
          << " -> upstream " << config_.upstream_host << ":" << config_.upstream_port
          << " (workers=" << config_.worker_threads
+         << ", max_queue=" << config_.max_queue_size
          << ", auth=" << (config_.require_auth ? "on" : "off")
          << ", log=" << config_.audit_log_path << ")\n" << flush;
 
@@ -271,7 +272,12 @@ bool HttpProxy::run() {
             }
             continue;
         }
-        pool.enqueue([this, client_sock]() { handle_client(client_sock); });
+        if (!pool.submit([this, client_sock]() { handle_client(client_sock); })) {
+            SocketGuard rejected(client_sock);
+            const string resp = make_json_response(
+                503, "Service Unavailable", R"({"error":"server_busy","reason":"queue_full"})");
+            send_all(rejected.get(), resp);
+        }
     }
 
     return true;

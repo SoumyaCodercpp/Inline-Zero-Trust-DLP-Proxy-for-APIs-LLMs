@@ -1,5 +1,6 @@
 C:/Users/HP/.gemini/antigravity/scratch/zerotrust-dlp-proxy/build/CMakeFiles/dlp_core.dir
 C:/Users/HP/.gemini/antigravity/scratch/zerotrust-dlp-proxy/build/CMakeFiles/dlp_proxy.dir
 C:/Users/HP/.gemini/antigravity/scratch/zerotrust-dlp-proxy/build/CMakeFiles/dlp_tests.dir
+C:/Users/HP/.gemini/antigravity/scratch/zerotrust-dlp-proxy/build/CMakeFiles/thread_pool_tests.dir
 C:/Users/HP/.gemini/antigravity/scratch/zerotrust-dlp-proxy/build/CMakeFiles/edit_cache.dir
 C:/Users/HP/.gemini/antigravity/scratch/zerotrust-dlp-proxy/build/CMakeFiles/rebuild_cache.dir

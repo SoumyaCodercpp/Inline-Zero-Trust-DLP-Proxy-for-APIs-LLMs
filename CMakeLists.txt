@@ -28,7 +28,13 @@ add_executable(dlp_tests
 )
 target_link_libraries(dlp_tests PRIVATE dlp_core)
 
+add_executable(thread_pool_tests
+    tests/test_thread_pool.cpp
+)
+target_link_libraries(thread_pool_tests PRIVATE dlp_core)
+
 if(MINGW)
     target_link_options(dlp_proxy PRIVATE -static)
     target_link_options(dlp_tests PRIVATE -static)
+    target_link_options(thread_pool_tests PRIVATE -static)
 endif()
