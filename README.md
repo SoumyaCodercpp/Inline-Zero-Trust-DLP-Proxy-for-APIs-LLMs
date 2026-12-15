@@ -1,4 +1,4 @@
-# ZeroTrust-DLP-Proxy
+# SentinelGate (ZeroTrust-DLP-Proxy)
 
 An inline **Zero-Trust & Data Loss Prevention (DLP) HTTP Proxy** built from scratch in **C++17** (WinSock2 + OS thread pool) that inspects outbound API/LLM payloads in real time to detect, redact, or block leaked secrets and PII with microsecond scan overhead.
 

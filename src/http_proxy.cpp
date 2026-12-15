@@ -169,7 +169,8 @@ string rebuild_http_request(string_view raw_headers, string_view body, string_vi
         } else {
             size_t colon = line.find(':');
             string key = (colon != string_view::npos) ? to_lower_ascii(line.substr(0, colon)) : "";
-            if (key != "content-length" && key != "connection" && key != "proxy-connection") {
+            if (key != "content-length" && key != "connection" && key != "proxy-connection" &&
+                key != "authorization" && key != "x-api-token") {
                 out << line << "\r\n";
             }
         }

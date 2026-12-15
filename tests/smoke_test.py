@@ -56,24 +56,32 @@ def main():
             assert d_guest["error"] == "policy_denied"
             print("[PASS] Zero-Trust RBAC denied guest -> 403:", d_guest)
 
-        # 3. Developer token + clean request -> 200 ALLOW
+        # 3. Developer token + clean request -> 200 ALLOW (and Authorization stripped)
         req_clean = urllib.request.Request(
             "http://127.0.0.1:8080/v1/chat",
             data=b'{"prompt":"hello"}',
-            headers={"Authorization": "Bearer tok-dev-002"},
+            headers={
+                "Authorization": "Bearer tok-dev-002",
+                "X-Custom-App": "sentinel-demo",
+            },
             method="POST",
         )
         with urllib.request.urlopen(req_clean, timeout=3) as r1:
             d1 = json.loads(r1.read().decode())
             assert r1.status == 200
             assert d1["dlp_action_header"] == "ALLOW"
-            print("[PASS] Clean request:", d1)
+            assert "authorization" not in d1["received_headers"]
+            assert d1["received_headers"].get("x-custom-app") == "sentinel-demo"
+            print("[PASS] Clean request (auth stripped, custom header preserved):", d1["dlp_action_header"])
 
-        # 4. Developer token + OpenAI key -> 200 REDACT
+        # 4. Developer token + OpenAI key -> 200 REDACT (and X-API-Token stripped)
         req_redact = urllib.request.Request(
             "http://127.0.0.1:8080/v1/chat",
             data=b"key=sk-proj1234567890abcdefGHIJKL",
-            headers={"X-API-Token": "tok-dev-002"},
+            headers={
+                "X-API-Token": "tok-dev-002",
+                "X-Custom-App": "sentinel-demo",
+            },
             method="POST",
         )
         with urllib.request.urlopen(req_redact, timeout=3) as r2:
@@ -81,7 +89,9 @@ def main():
             assert r2.status == 200
             assert d2["dlp_action_header"] == "REDACT"
             assert d2["received_body"] == "key=[REDACTED:OPENAI_KEY]"
-            print("[PASS] Redact mode:", d2)
+            assert "x-api-token" not in d2["received_headers"]
+            assert d2["received_headers"].get("x-custom-app") == "sentinel-demo"
+            print("[PASS] Redact mode (X-API-Token stripped):", d2["received_body"])
 
         # 5. Admin token + SSN in BLOCK mode -> 403 blocked_by_dlp
         req_block = urllib.request.Request(

@@ -10,6 +10,7 @@ class EchoHandler(BaseHTTPRequestHandler):
         payload = {
             "upstream_received_path": self.path,
             "dlp_action_header": self.headers.get("X-DLP-Action", "NONE"),
+            "received_headers": {k.lower(): v for k, v in self.headers.items()},
             "received_body": body,
         }
         raw = json.dumps(payload).encode("utf-8")
