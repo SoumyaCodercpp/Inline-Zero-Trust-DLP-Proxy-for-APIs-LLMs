@@ -28,6 +28,7 @@ PolicyMode parse_mode(const string& s) {
 int main(int argc, char* argv[]) {
     ProxyConfig config;
 
+    // Parse command-line arguments
     for (int i = 1; i < argc; ++i) {
         string flag = argv[i];
         if (flag == "--no-auth") {
